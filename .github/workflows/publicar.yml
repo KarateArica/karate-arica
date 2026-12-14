@@ -86,8 +86,8 @@ jobs:
           for K in MP_ACCESS_TOKEN WEBPAY_ENV WEBPAY_COMMERCE_CODE WEBPAY_API_KEY BREVO_API_KEY CORREO_REMITENTE CRON_SECRET; do
             V="${!K}"; if [ -n "$V" ]; then ARGS="$ARGS $K=$V"; fi
           done
-          supabase secrets set $ARGS --project-ref "$REF"
-          supabase functions deploy --project-ref "$REF"
+          supabase secrets set $ARGS --project-ref "$REF" --yes
+          supabase functions deploy --project-ref "$REF" --yes
 
   apk:
     needs: preparar
