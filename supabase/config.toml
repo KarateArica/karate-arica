@@ -1,0 +1,11 @@
+project_id = "karate-arica"
+
+# Estas funciones las llaman Mercado Pago, Transbank o el cron (sin sesión de usuario)
+[functions.pago-mercadopago]
+verify_jwt = false
+
+[functions.webpay]
+verify_jwt = false
+
+[functions.recordatorios]
+verify_jwt = false

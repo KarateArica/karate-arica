@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Ir a Webpay</title>
+<style>body{margin:0;font:17px/1.5 system-ui,sans-serif;display:grid;place-content:center;min-height:100vh;text-align:center;padding:24px;color:#151515}img{width:90px;height:90px;border-radius:50%;margin:auto}button{margin-top:16px;font:700 17px system-ui;border:0;border-radius:12px;background:#c8102e;color:#fff;min-height:48px;padding:0 22px}</style></head>
+<body><img src="logo.jpg" alt=""><p id="m">Conectando con Webpay…</p>
+<form id="f" method="post"><input type="hidden" name="token_ws" id="t"><noscript><button>Continuar a Webpay</button></noscript></form>
+<script>
+{const p=new URLSearchParams(location.search);const u=p.get('u')||'',t=p.get('t')||'';
+ let ok=false;try{const h=new URL(u).hostname;ok=new URL(u).protocol==='https:'&&(h==='webpay3g.transbank.cl'||h==='webpay3gint.transbank.cl')}catch(e){}
+ if(ok&&t){const f=document.getElementById('f');f.action=u;document.getElementById('t').value=t;f.submit()}
+ else document.getElementById('m').textContent='El enlace de pago no es válido. Vuelve a la app e intenta de nuevo.'}
+</script></body></html>

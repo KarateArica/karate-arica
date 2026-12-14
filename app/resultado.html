@@ -1,0 +1,9 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Resultado del pago</title>
+<style>body{margin:0;font:17px/1.5 system-ui,sans-serif;display:grid;place-content:center;min-height:100vh;text-align:center;padding:24px;color:#151515}img{width:90px;height:90px;border-radius:50%;margin:auto}h1{font-size:26px;margin:14px 0 6px}a{display:inline-block;margin-top:18px;font-weight:700;text-decoration:none;border-radius:12px;background:#c8102e;color:#fff;padding:13px 22px}p{max-width:420px;margin:6px auto}</style></head>
+<body><img src="logo.jpg" alt=""><h1 id="h"></h1><p id="m"></p><p style="color:#666;font-size:15px">Si pagaste desde la app del celular, vuelve a la app: el pago aparecerá actualizado.</p><a href="./">Volver a la app</a>
+<script>
+{const r=new URLSearchParams(location.search).get('r')||'';
+ const t={ok:['¡Pago aprobado!','Tu pago quedó registrado y te enviamos la confirmación por correo.'],pendiente:['Pago en proceso','Mercado Pago está procesando tu pago. Te avisaremos por correo cuando se confirme.'],anulado:['Pago anulado','No se realizó ningún cargo. Puedes intentarlo de nuevo desde la app.'],rechazado:['Pago rechazado','El banco no aprobó el pago. No se realizó ningún cargo.']}[r]||['No se pudo completar el pago','No se realizó ningún cargo. Intenta de nuevo o usa otro medio de pago.'];
+ document.getElementById('h').textContent=t[0];document.getElementById('m').textContent=t[1]}
+</script></body></html>
