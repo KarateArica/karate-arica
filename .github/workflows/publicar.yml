@@ -1,0 +1,140 @@
+name: Publicar app
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: publicar
+  cancel-in-progress: true
+
+jobs:
+  preparar:
+    runs-on: ubuntu-latest
+    outputs:
+      app_url: ${{ steps.url.outputs.app_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: url
+        run: |
+          OWNER="${{ github.repository_owner }}"
+          echo "app_url=https://${OWNER,,}.github.io/${{ github.event.repository.name }}" >> "$GITHUB_OUTPUT"
+      - name: Crear config.js
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          APP_URL: ${{ steps.url.outputs.app_url }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "::error::Faltan los secretos SUPABASE_URL y SUPABASE_ANON_KEY (ver GUIA.md, parte 4)"; exit 1
+          fi
+          printf 'window.APP_CONFIG = {\n  SUPABASE_URL: "%s",\n  SUPABASE_ANON_KEY: "%s",\n  APP_URL: "%s"\n};\n' "$SUPABASE_URL" "$SUPABASE_ANON_KEY" "$APP_URL" > app/config.js
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app
+          path: app
+
+  web:
+    needs: preparar
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: app
+          path: app
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: app
+      - id: deploy
+        uses: actions/deploy-pages@v4
+
+  funciones:
+    needs: preparar
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Guardar claves y publicar funciones
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+          APP_URL: ${{ needs.preparar.outputs.app_url }}
+          MP_ACCESS_TOKEN: ${{ secrets.MP_ACCESS_TOKEN }}
+          WEBPAY_ENV: ${{ secrets.WEBPAY_ENV }}
+          WEBPAY_COMMERCE_CODE: ${{ secrets.WEBPAY_COMMERCE_CODE }}
+          WEBPAY_API_KEY: ${{ secrets.WEBPAY_API_KEY }}
+          BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
+          CORREO_REMITENTE: ${{ secrets.CORREO_REMITENTE }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ] || [ -z "$REF" ]; then
+            echo "::error::Faltan SUPABASE_ACCESS_TOKEN y SUPABASE_PROJECT_REF (ver GUIA.md, parte 4)"; exit 1
+          fi
+          ARGS="APP_URL=$APP_URL"
+          for K in MP_ACCESS_TOKEN WEBPAY_ENV WEBPAY_COMMERCE_CODE WEBPAY_API_KEY BREVO_API_KEY CORREO_REMITENTE CRON_SECRET; do
+            V="${!K}"; if [ -n "$V" ]; then ARGS="$ARGS $K=$V"; fi
+          done
+          supabase secrets set $ARGS --project-ref "$REF"
+          supabase functions deploy --project-ref "$REF"
+
+  apk:
+    needs: preparar
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: app
+          path: app
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Preparar proyecto Android
+        run: |
+          mkdir -p build/www
+          cp -r app/* build/www/
+          cd build
+          npm init -y > /dev/null
+          npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
+          npx cap init "Karate Arica" cl.karatearica.app --web-dir www
+          npx cap add android
+          npx cap sync android
+      - name: Poner el logo como icono
+        run: |
+          RES=build/android/app/src/main/res
+          rm -rf $RES/mipmap-anydpi-v26
+          for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+            cp app/icon-512.png $RES/mipmap-$d/ic_launcher.png
+            cp app/icon-512.png $RES/mipmap-$d/ic_launcher_round.png
+          done
+      - name: Compilar APK
+        working-directory: build/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+      - run: cp build/android/app/build/outputs/apk/debug/app-debug.apk karate-arica.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: karate-arica-apk
+          path: karate-arica.apk
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.${{ github.run_number }}
+          name: Karate Arica v1.${{ github.run_number }}
+          body: Descarga karate-arica.apk e instálala en el celular Android.
+          files: karate-arica.apk
