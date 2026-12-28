@@ -99,7 +99,7 @@ jobs:
           path: app
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -110,11 +110,11 @@ jobs:
           cp -r app/* build/www/
           cd build
           npm init -y > /dev/null
-          npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
+          npm install @capacitor/core@8 @capacitor/cli@8 @capacitor/android@8
           npx cap init "Karate Arica" cl.karatearica.app --web-dir www
           npx cap add android
           npx cap sync android
-      - name: Poner el logo como icono
+      - name: Icono y numero de version
         run: |
           RES=build/android/app/src/main/res
           rm -rf $RES/mipmap-anydpi-v26
@@ -122,19 +122,41 @@ jobs:
             cp app/icon-512.png $RES/mipmap-$d/ic_launcher.png
             cp app/icon-512.png $RES/mipmap-$d/ic_launcher_round.png
           done
-      - name: Compilar APK
+          CODE=$(( 100 + ${{ github.run_number }} ))
+          sed -i -E "s/versionCode [0-9]+/versionCode $CODE/; s/versionName \"[^\"]*\"/versionName \"1.0.${{ github.run_number }}\"/" build/android/app/build.gradle
+          grep -E "versionCode|versionName" build/android/app/build.gradle
+      - name: Compilar (firmado para Play Store si hay llave)
         working-directory: build/android
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
-      - run: cp build/android/app/build/outputs/apk/debug/app-debug.apk karate-arica.apk
+          mkdir -p ../../salida
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/llave.jks"
+            FIRMA="-Pandroid.injected.signing.store.file=$RUNNER_TEMP/llave.jks -Pandroid.injected.signing.store.password=$KS_PASS -Pandroid.injected.signing.key.alias=$KEY_ALIAS -Pandroid.injected.signing.key.password=$KEY_PASS"
+            ./gradlew bundleRelease assembleRelease $FIRMA --no-daemon
+            cp app/build/outputs/bundle/release/app-release.aab ../../salida/karate-arica-playstore.aab
+            cp app/build/outputs/apk/release/app-release.apk ../../salida/karate-arica.apk
+            rm -f "$RUNNER_TEMP/llave.jks"
+          else
+            echo "::warning::Sin llave de firma: se genera solo la APK de prueba"
+            ./gradlew assembleDebug --no-daemon
+            cp app/build/outputs/apk/debug/app-debug.apk ../../salida/karate-arica.apk
+          fi
+          ls -la ../../salida
       - uses: actions/upload-artifact@v4
         with:
-          name: karate-arica-apk
-          path: karate-arica.apk
+          name: karate-arica-android
+          path: salida/*
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.${{ github.run_number }}
           name: Karate Arica v1.${{ github.run_number }}
-          body: Descarga karate-arica.apk e instálala en el celular Android.
-          files: karate-arica.apk
+          body: |
+            karate-arica.apk: instalar directo en Android.
+            karate-arica-playstore.aab: archivo para subir a Google Play Console.
+          files: salida/*
