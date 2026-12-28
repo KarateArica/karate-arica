@@ -138,7 +138,7 @@ create table if not exists public.pagos (
   metodo           text not null,
   estado           text not null check (estado in ('pagado','revision','rechazado')),
   comprobante_path text,
-  orden_id         uuid references public.ordenes(id),
+  orden_id         uuid references public.ordenes(id) on delete set null,
   nota             text,
   fecha            timestamptz not null default now()
 );
